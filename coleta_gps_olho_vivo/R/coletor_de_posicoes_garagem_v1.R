@@ -1,8 +1,8 @@
-library(tidyverse)
-library(httr)
-library(jsonlite)
-library(arrow)
-library(glue)
+suppressPackageStartupMessages(library(tidyverse))
+suppressPackageStartupMessages(library(httr))
+suppressPackageStartupMessages(library(jsonlite))
+suppressPackageStartupMessages(library(arrow))
+suppressPackageStartupMessages(library(glue))
 # library(sendmailR)
 
 # Coletor de posições dos veículos NAS GARAGENS (/Posicao/Garagem).
@@ -234,8 +234,8 @@ get_empresas <- function() {
     # /Empresa → e[] (áreas) → e[] (empresas: a, c, n). Uma mesma empresa
     # pode aparecer em mais de uma área; a posição na garagem é por empresa.
     bind_rows(json$e$e) %>%
-      transmute(codigo_empresa = as.integer(c), nome_empresa = n) %>%
-      distinct(codigo_empresa, .keep_all = TRUE)
+      transmute(cod_empresa = as.integer(c), nome_empresa = n) %>%
+      distinct(cod_empresa, .keep_all = TRUE)
 
   }, auth_error = function(e) {
     stop(e)
@@ -247,7 +247,7 @@ get_empresas <- function() {
   })
 
   if (!is.null(emp) && nrow(emp) > 0) {
-    if (is.null(empresas_cache) || !identical(emp$codigo_empresa, empresas_cache$codigo_empresa)) {
+    if (is.null(empresas_cache) || !identical(emp$cod_empresa, empresas_cache$cod_empresa)) {
       message("Lista de empresas carregada: ", nrow(emp), " empresas.")
     }
     empresas_cache    <<- emp
@@ -263,16 +263,16 @@ get_empresas <- function() {
 # Data collection
 # =========================
 
-get_garage_positions_empresa <- function(codigo_empresa) {
+get_garage_positions_empresa <- function(cod_empresa) {
 
-  json <- safe_get_json(glue("/Posicao/Garagem?codigoEmpresa={codigo_empresa}"))
+  json <- safe_get_json(glue("/Posicao/Garagem?codigoEmpresa={cod_empresa}"))
 
   if (is.null(json$l) || NROW(json$l) == 0) return(NULL)
 
   json$l %>%
     unnest(vs) %>%
     select(-any_of(c("lt0","lt1","qv","a","sv","is"))) %>%
-    mutate(codigo_empresa = as.integer(codigo_empresa))
+    mutate(cod_empresa = as.integer(cod_empresa))
 }
 
 ultimas_falhas <- ""
@@ -283,7 +283,7 @@ get_garage_positions <- function() {
 
   falhas <- character(0)
 
-  dfs <- map(empresas$codigo_empresa, function(cod) {
+  dfs <- map(empresas$cod_empresa, function(cod) {
     tryCatch(
       get_garage_positions_empresa(cod),
       # Erro de autenticação interrompe o ciclo inteiro (tratado no loop).
