@@ -2,38 +2,45 @@
 
 Substitui `coleta_gps_olho_vivo/R/old/y_coletar_horarios_linhas_teste_v6_helper.R`.
 
-Os dados ficam em `x_dados/` na raiz do repositório (fora do git), ou na pasta
-indicada pela variável de ambiente `OLHOVIVO_DADOS_DIR`.
+Os dados ficam em `/home/livre/zz_olho_vivo_parquet_gabinete/collect_programa`
+(altere com `--saida`).
 
 ## Executar
 
 ```bash
 cd coleta_horarios_programados
-Rscript coletar_linhas_sptrans.R        # coleta todas as linhas (~12 min)
-Rscript relatorio_cobertura.R           # relatório comparando com o GTFS mais recente
+Rscript coletar_linhas_sptrans.R            # fica ativo e coleta todo dia às 05:00 (SP)
+Rscript coletar_linhas_sptrans.R --uma-vez  # coleta agora e sai (~1 min)
+Rscript relatorio_cobertura.R               # relatório comparando com o GTFS mais recente
 ```
 
-Pacotes: `httr2`, `jsonlite`, `data.table`, `arrow`.
+Pacotes: `httr2` (>= 1.1), `jsonlite`, `data.table`, `arrow`.
+
+No modo agendado (sem `--uma-vez`), o horário vem do próprio script
+(`--hora`, padrão `05:00`, fuso `America/Sao_Paulo`). Se o script for iniciado
+depois desse horário e a coleta do dia ainda não existir, ele coleta na hora e
+depois espera o dia seguinte. Para deixar rodando em segundo plano:
+
+```bash
+nohup Rscript coletar_linhas_sptrans.R >> coleta_programa.log 2>&1 &
+```
 
 Opções de `coletar_linhas_sptrans.R`:
 
 | opção | padrão | uso |
 |---|---|---|
-| `--saida DIR` | `../x_dados/linhas_collect/api` | onde gravar |
-| `--intervalo SEG` | `0.5` | pausa mínima entre requisições |
+| `--saida DIR` | `/home/livre/zz_olho_vivo_parquet_gabinete/collect_programa` | onde gravar |
+| `--hora HH:MM` | `05:00` | horário diário da coleta (São Paulo) |
+| `--uma-vez` | — | coleta imediatamente e encerra |
+| `--conexoes N` | `6` | requisições simultâneas à API |
+| `--intervalo SEG` | `0.1` | pausa mínima entre lotes de 30 requisições |
 | `--linhas A,B` | todas | só algumas linhas (ex.: `--linhas 701A-10,7267-10`) |
 | `--refazer` | — | baixa de novo mesmo o que já foi baixado no dia |
-| `--data AAAA-MM-DD` | hoje | rótulo da coleta (útil para reprocessar JSON de outro dia) |
+| `--data AAAA-MM-DD` | hoje | rótulo da coleta (implica `--uma-vez`; útil para reprocessar JSON de outro dia) |
 
-Se a execução for interrompida, rode de novo no mesmo dia: ela retoma de onde
-parou (linhas já baixadas são puladas). Com 20 falhas seguidas o script para
-sozinho, para não insistir contra o servidor.
-
-Para rodar periodicamente (ex.: toda segunda às 3h), via `crontab -e`:
-
-```
-0 3 * * 1 cd /caminho/para/monitoramento-onibus/coleta_horarios_programados && Rscript coletar_linhas_sptrans.R >> logs/coleta.log 2>&1 && Rscript relatorio_cobertura.R >> logs/coleta.log 2>&1
-```
+Se uma coleta for interrompida, rodar de novo no mesmo dia retoma de onde parou
+(linhas já baixadas são puladas). Com 20 falhas seguidas o download para; no
+modo agendado o script tenta de novo até 4 vezes, a cada 30 min.
 
 ## Como funciona
 
@@ -46,8 +53,7 @@ dia ou sentido. O script consulta essa mesma API:
 - 1 requisição por linha (`BuscarDetalheLinhaTeste`), que já traz partidas,
   itinerários, eventos e tempos de **todos** os dias e sentidos.
 
-São ~1.365 requisições pequenas (~50 KB cada), sequenciais, com 0,5 s entre
-elas, contra ~1.300 carregamentos completos de página (dezenas de arquivos cada)
+São ~1.365 requisições pequenas (~50 KB cada), 6 simultâneas (~15 s no total), contra ~1.300 carregamentos completos de página (dezenas de arquivos cada)
 mais 4–6 trocas de seleção por linha no script antigo.
 
 ### A falha dos domingos
@@ -65,7 +71,7 @@ em que se roda.
 ## Armazenamento
 
 ```
-x_dados/linhas_collect/api/
+collect_programa/
   bruto/AAAA-MM-DD/<linha>.json.gz       resposta original da API (auditoria/reprocessamento)
   bruto/AAAA-MM-DD/_catalogo.json.gz
   bruto/AAAA-MM-DD/_log_HHMMSS.csv        status de cada requisição
@@ -82,7 +88,7 @@ partição `data_coleta=`; o histórico fica preservado e é lido de uma vez:
 
 ```r
 library(arrow); library(dplyr)
-partidas <- open_dataset("x_dados/linhas_collect/api/partidas") |>
+partidas <- open_dataset("collect_programa/partidas") |>
   filter(codigo == "701A-10", data_coleta == "2026-11-04") |> collect()
 ```
 

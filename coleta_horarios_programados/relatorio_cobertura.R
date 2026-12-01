@@ -18,7 +18,7 @@ dir_script <- local({
   if (length(f)) dirname(normalizePath(f[1])) else getwd()
 })
 raiz  <- Sys.getenv("OLHOVIVO_DADOS_DIR", file.path(dirname(dir_script), "x_dados"))
-saida <- arg("saida", file.path(raiz, "linhas_collect", "api"))
+saida <- arg("saida", "/home/livre/zz_olho_vivo_parquet_gabinete/collect_programa")
 datas <- sub("data_coleta=", "", list.files(file.path(saida, "linhas")))
 data_c <- arg("data", max(datas))
 dir_gtfs <- arg("gtfs", max(list.dirs(file.path(raiz, "gtfs"), recursive = FALSE)))
