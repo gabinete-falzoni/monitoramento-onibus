@@ -1,6 +1,9 @@
 # Coleta da programação das linhas — SPTrans
 
-Substitui `coleta_gps_olho_vivo/R/old/y_coletar_horarios_linhas_teste_v6_helper.R`.
+Coleta, uma vez por dia, a programação de todas as linhas publicada em
+<https://www.sptrans.com.br/itinerarios/linha/>: partidas programadas,
+itinerários, eventos na via, tempos estimados de viagem e horário de operação.
+Os dados cobrem dia útil, sábado e domingo nos dois sentidos.
 
 Os dados ficam em `/home/livre/zz_olho_vivo_parquet_gabinete/collect_programa`
 (altere com `--saida`).
@@ -11,21 +14,22 @@ Os dados ficam em `/home/livre/zz_olho_vivo_parquet_gabinete/collect_programa`
 cd coleta_horarios_programados
 Rscript coletar_linhas_sptrans.R            # fica ativo e coleta todo dia às 05:00 (SP)
 Rscript coletar_linhas_sptrans.R --uma-vez  # coleta agora e sai (~1 min)
-Rscript relatorio_cobertura.R               # relatório comparando com o GTFS mais recente
+Rscript relatorio_cobertura.R               # relatório comparando a coleta com o GTFS
 ```
 
-Pacotes: `httr2` (>= 1.1), `jsonlite`, `data.table`, `arrow`.
+Pacotes: `httr2` (>= 1.1), `jsonlite`, `data.table`, `arrow`. Não precisa de
+credenciais.
 
-No modo agendado (sem `--uma-vez`), o horário vem do próprio script
-(`--hora`, padrão `05:00`, fuso `America/Sao_Paulo`). Se o script for iniciado
-depois desse horário e a coleta do dia ainda não existir, ele coleta na hora e
-depois espera o dia seguinte. Para deixar rodando em segundo plano:
+Para deixar rodando em segundo plano:
 
 ```bash
 nohup Rscript coletar_linhas_sptrans.R >> coleta_programa.log 2>&1 &
 ```
 
-Opções de `coletar_linhas_sptrans.R`:
+No modo agendado (sem `--uma-vez`), o horário vem do próprio script (`--hora`,
+padrão `05:00`, fuso `America/Sao_Paulo`). Se o script for iniciado depois
+desse horário e a coleta do dia ainda não existir, ele coleta na hora e depois
+espera o dia seguinte.
 
 | opção | padrão | uso |
 |---|---|---|
@@ -38,35 +42,23 @@ Opções de `coletar_linhas_sptrans.R`:
 | `--refazer` | — | baixa de novo mesmo o que já foi baixado no dia |
 | `--data AAAA-MM-DD` | hoje | rótulo da coleta (implica `--uma-vez`; útil para reprocessar JSON de outro dia) |
 
-Se uma coleta for interrompida, rodar de novo no mesmo dia retoma de onde parou
-(linhas já baixadas são puladas). Com 20 falhas seguidas o download para; no
-modo agendado o script tenta de novo até 4 vezes, a cada 30 min.
+Se uma coleta for interrompida, rodar de novo no mesmo dia retoma de onde parou:
+as linhas já baixadas são puladas. Com 20 falhas seguidas o download para. No
+modo agendado, o script tenta de novo até 4 vezes, a cada 30 min.
 
 ## Como funciona
 
-A página `sptrans.com.br/itinerarios/linha/?numero=...` não traz os horários no
-HTML. Ao abrir, ela pede tudo de uma vez, em JSON, a uma API pública
-(`itinerariosapi.sptrans.com.br`) e depois só redesenha a tela quando se troca
-dia ou sentido. O script consulta essa mesma API:
+A página de cada linha busca os dados, em JSON, numa API pública
+(`itinerariosapi.sptrans.com.br`). O script consulta essa mesma API diretamente,
+sem navegador:
 
-- 1 requisição para o catálogo (`RetornarLinhasTeste`);
-- 1 requisição por linha (`BuscarDetalheLinhaTeste`), que já traz partidas,
+- 1 requisição para o catálogo de linhas (`RetornarLinhasTeste`);
+- 1 requisição por linha (`BuscarDetalheLinhaTeste`). Cada uma traz partidas,
   itinerários, eventos e tempos de **todos** os dias e sentidos.
 
-São ~1.365 requisições pequenas (~50 KB cada), 6 simultâneas (~15 s no total), contra ~1.300 carregamentos completos de página (dezenas de arquivos cada)
-mais 4–6 trocas de seleção por linha no script antigo.
-
-### A falha dos domingos
-
-O script antigo lia a tela renderizada depois de trocar o dia via JavaScript e
-esperar um tempo fixo (`Sys.sleep`). A tabela "D" era, na prática, a de dia útil
-(idêntica em ~2.272 de 2.274 casos na raspagem de 25/10/2026). A coleta foi feita
-num domingo, quando a própria página reseleciona o dia sozinha após carregar
-(nos CSVs "D" o rótulo gravado foi "Domingo - 25 de outubro", não "Domingo");
-o mais provável é que a troca de seleção do script e a da página tenham se
-atropelado. Não dá para reproduzir num dia útil, mas a causa deixa de importar: lendo o JSON, o tipo de dia vem como campo
-(`tipoDia` 0/1/2 = U/S/D) e não depende de cliques, esperas nem do dia da semana
-em que se roda.
+São ~1.365 requisições pequenas (~50 KB cada), 6 simultâneas, ~15 s no total.
+O tipo de dia vem como campo do JSON (`tipoDia` 0/1/2 = U/S/D), então o
+resultado não depende do dia da semana em que a coleta roda.
 
 ## Armazenamento
 
@@ -81,10 +73,9 @@ collect_programa/
   eventos/...            tempos/...            horarios_operacao/...
 ```
 
-Antes: ~20 mil CSVs (3 pastas × linha × sentido × dia) e milhares de parquets
-minúsculos particionados por linha. Agora: uma tabela por tipo de informação,
-um arquivo por coleta, todas as linhas juntas. Cada nova coleta acrescenta uma
-partição `data_coleta=`; o histórico fica preservado e é lido de uma vez:
+Há uma tabela por tipo de informação e um arquivo por coleta, com todas as
+linhas juntas. Cada coleta acrescenta uma partição `data_coleta=`. O histórico
+fica preservado e pode ser lido de uma vez:
 
 ```r
 library(arrow); library(dplyr)
@@ -103,15 +94,34 @@ partidas <- open_dataset("collect_programa/partidas") |>
 | `tempos` | codigo, sentido, tipo_dia, periodo | `minutos` (manhã, entrepico, tarde) |
 | `horarios_operacao` | codigo, tipo_dia | primeira–última partida em cada terminal |
 
-Convenções: `sentido` 0 = ida (parte do terminal principal, `letreiro_ida` é o
-destino), 1 = volta; `tipo_dia` U/S/D. `ordem` segue a ordem da página (partidas
-após a meia-noite, "00:xx", vêm no fim). Em linhas circulares a página mostra um
-só sentido; `circular = TRUE` usa a mesma regra da página.
+Convenções:
+
+- `sentido`: 0 = ida (parte do terminal principal; `letreiro_ida` é o
+  destino), 1 = volta.
+- `tipo_dia`: U/S/D.
+- `ordem` segue a ordem da página; partidas após a meia-noite ("00:xx") vêm no fim.
+- Em linhas circulares a página mostra um só sentido; `circular = TRUE` segue a
+  mesma regra da página.
 
 Linhas `XXXX-1` (e `8700-24`) são atendimentos auxiliares que a página exibe
 fundidos à linha principal (ex.: `8000-1` dentro de `8000-10`). Aqui cada uma
 tem as próprias partidas; `exibida_em` indica a principal. Para reproduzir o que
 o site mostra, una as partidas das duas.
 
-Metrô e CPTM aparecem no catálogo (`METRÔ L1-0` etc.; no GTFS `METRÔ L1`) mas o
+Metrô e CPTM aparecem no catálogo (`METRÔ L1-0` etc.; no GTFS `METRÔ L1`), mas o
 site não publica horários para eles.
+
+## Relatório de cobertura
+
+`relatorio_cobertura.R` compara uma coleta (padrão: a mais recente) com um GTFS
+descompactado (padrão: o mais recente em `x_dados/gtfs/`). Mostra:
+
+- quais rotas do GTFS foram coletadas;
+- quais o site lista sem publicar partidas;
+- dias de operação e número de partidas em dia útil, GTFS × site.
+
+Grava `relatorio_cobertura_<data>.md` nesta pasta.
+
+```bash
+Rscript relatorio_cobertura.R [--data AAAA-MM-DD] [--gtfs PASTA] [--saida DIR_DA_COLETA]
+```

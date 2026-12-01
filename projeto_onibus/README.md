@@ -38,20 +38,23 @@ variável de ambiente `OLHOVIVO_DADOS_DIR`.
     dplyr::filter(stop_id == "610016906") |> dplyr::collect()
   ```
 
-## Nova raspagem de horários
+## Programação das linhas
 
-Rode `../coleta_horarios_programados/coletar_linhas_sptrans.R` (ver o README de lá). Cada coleta
-vira uma partição `linhas_collect/api/partidas/data_coleta=AAAA-MM-DD/` e é lida
-automaticamente (`cfg$entrada$coletas_api_dir`; restrinja com `coletas_api_datas`).
-As raspagens antigas via navegador (`cfg$entrada$raspagens_pastas`) continuam
-aceitas; nelas a tabela de domingo é cópia da de dia útil e é descartada
-(`D_identica_U`).
+A programação vem das coletas diárias de
+`../coleta_horarios_programados/coletar_linhas_sptrans.R` (ver o README de lá). O
+pipeline lê todas as partições `partidas/data_coleta=AAAA-MM-DD/` da pasta
+`cfg$entrada$coletas_api_dir`; para usar só algumas datas, preencha
+`cfg$entrada$coletas_api_datas`. O coletor grava, por padrão, em
+`/home/livre/zz_olho_vivo_parquet_gabinete/collect_programa`. Aponte
+`coletas_api_dir` para essa pasta (ou para uma cópia dela).
 
 Para cada data de serviço × linha × sentido, o pipeline usa a coleta mais recente
-com `data_base` ≤ data cuja tabela daquele tipo de dia seja válida; se não houver,
-a mais próxima posterior, sinalizada como `raspagem_posterior_a_data`. Assim, em
-setembro/2026 dias úteis e sábados vêm da raspagem de 25/10 e domingos/feriados
-da coleta de 04/11.
+feita até aquela data cuja tabela daquele tipo de dia seja válida. Se não houver,
+usa a mais próxima posterior e sinaliza a saída com `raspagem_posterior_a_data`.
+
+`cfg$entrada$raspagens_pastas` aceita também programações em CSV, no formato de
+`x_dados/linhas_collect/2026-10-25/`. Nelas, tabelas de domingo idênticas à de
+dia útil são descartadas (`D_identica_U`).
 
 ## Relatório de cumprimento por linha
 
@@ -156,12 +159,14 @@ linha-dia e não cresce com o acúmulo de meses. Requisitos: `shiny`, `bslib`, `
 | `R/03_mapmatching.R` + `src/mapmatch.cpp` | candidatos ao longo do ciclo e Viterbi (C++) |
 | `R/04_viagens.R` | segmentação em viagens, eventos de partida/chegada, classificação |
 | `R/05_passagens.R` | horário de passagem por ponto |
-| `R/06_programacao.R` | leitura das raspagens e normalização das saídas programadas |
+| `R/06_programacao.R` | leitura da programação coletada e normalização das saídas programadas |
 | `R/07_auditoria.R` | associação global programada × observada, status de cada saída, IPP |
 | `R/08_indicadores.R` | indicadores por hora |
 | `R/09_sensibilidade.R` | cenários alternativos |
 | `R/10_exportacao.R` | gravação, verificações automáticas, gráficos, traçados em lat/lon |
 | `R/11_relatorio_linha.R` | grade de cumprimento e tabelas do relatório por linha |
+| `R/12_frota.R` | lacunas de GPS por veículo e diagnóstico de frota das saídas |
+| `R/13_icv.R` | ICV por faixa horária, período, dia e mês |
 | `app_auditoria/` | app Shiny de auditoria visual (`dados.R` = camada de consulta) |
 | `run_pipeline.R` | execução completa |
 
