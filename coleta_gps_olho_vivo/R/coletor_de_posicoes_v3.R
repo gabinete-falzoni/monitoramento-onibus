@@ -14,14 +14,15 @@ library(glue)
 #   OLHOVIVO_DADOS_DIR   pasta de dados          (padrão: <repo>/x_dados)
 #   OLHOVIVO_TOKEN       token da API Olho Vivo  (ou, se vazio, lido de
 #   OLHOVIVO_TOKEN_FILE  arquivo com o token     <dados>/token_olho_vivo.txt)
-#   OLHOVIVO_SAIDA_GPS   onde gravar os .parquet (padrão: <dados>/gps_collect)
+#   OLHOVIVO_SAIDA_GPS   onde gravar os .parquet, numa subpasta por mês (AAAAMM/)
+#                        (padrão: /home/livre/zz_olho_vivo_parquet_gabinete)
 dir_script <- local({
   f <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE))
   if (length(f)) dirname(normalizePath(f[1])) else getwd()
 })
 pasta_base <- Sys.getenv("OLHOVIVO_DADOS_DIR",
                          normalizePath(file.path(dir_script, "..", "..", "x_dados"), mustWork = FALSE))
-pasta_out  <- Sys.getenv("OLHOVIVO_SAIDA_GPS", file.path(pasta_base, "gps_collect"))
+pasta_out  <- Sys.getenv("OLHOVIVO_SAIDA_GPS", "/home/livre/zz_olho_vivo_parquet_gabinete")
 dir.create(pasta_out, recursive = TRUE, showWarnings = FALSE)
 
 token <- Sys.getenv("OLHOVIVO_TOKEN")
@@ -206,9 +207,13 @@ get_positions <- function() {
 # File writer
 # =========================
 
+# <saida>/AAAAMM/AAAAMMDD_HHMMSS.parquet (hora local da máquina)
 write_snapshot <- function(df) {
-  filename <- glue("{format(Sys.time(), '%Y%m%d_%H%M%S')}.parquet")
-  write_parquet(df, file.path(pasta_out, filename))
+  agora <- Sys.time()
+  pasta_mes <- file.path(pasta_out, format(agora, "%Y%m"))
+  dir.create(pasta_mes, recursive = TRUE, showWarnings = FALSE)
+  filename <- glue("{format(agora, '%Y%m%d_%H%M%S')}.parquet")
+  write_parquet(df, file.path(pasta_mes, filename))
 }
 
 # =========================

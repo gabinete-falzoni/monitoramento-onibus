@@ -14,7 +14,7 @@ São Paulo foram de fato realizadas. O repositório tem duas partes:
 
 | coleta | frequência | fonte | pasta | gravado em (padrão) |
 |---|---|---|---|---|
-| GPS dos ônibus em circulação | a cada 30 s | API Olho Vivo `/Posicao` | `coleta_gps_olho_vivo/` | `x_dados/gps_collect/` |
+| GPS dos ônibus em circulação | a cada 30 s | API Olho Vivo `/Posicao` | `coleta_gps_olho_vivo/` | `/home/livre/zz_olho_vivo_parquet_gabinete/AAAAMM/` |
 | GPS dos ônibus nas garagens | a cada 5 min | API Olho Vivo `/Posicao/Garagem` | `coleta_gps_olho_vivo/` | `/home/livre/zz_olho_vivo_parquet_gabinete/collect_garagem/` |
 | Programação das linhas | diária, 05:00 | API de itinerários da SPTrans | `coleta_horarios_programados/` | `/home/livre/zz_olho_vivo_parquet_gabinete/collect_programa/` |
 | GTFS | diária, 05:05 | download do GTFS da SPTrans | `coleta_gtfs/` | `/home/livre/zz_olho_vivo_parquet_gabinete/collect_gtfs/` |
@@ -32,7 +32,7 @@ Cada pasta tem um README com opções e detalhes.
 
 `coleta_gps_olho_vivo/R/coletor_de_posicoes_v3.R` consulta `/Posicao`, que devolve
 todos os veículos em operação numa única requisição. Cada consulta vira um arquivo
-`AAAAMMDD_HHMMSS.parquet`, com uma linha por veículo. As colunas são:
+`AAAAMM/AAAAMMDD_HHMMSS.parquet` (uma subpasta por mês), com uma linha por veículo. As colunas são:
 
 - `c`: letreiro da linha;
 - `cl`: código da linha × sentido;
@@ -158,7 +158,8 @@ repositório; para usar outra pasta, defina `OLHOVIVO_DADOS_DIR`. Entradas:
 
 - posições GPS (Parquet), filtradas por linha;
 - GTFS descompactado (`gtfs/AAAAMMDD/`);
-- coletas da programação (`cfg$entrada$coletas_api_dir`).
+- coletas da programação (`cfg$entrada$coletas_api_dir`). Por padrão é a saída do
+  coletor (`collect_programa`); outra pasta pode ser definida em `OLHOVIVO_PROGRAMA_DIR`.
 
 ```bash
 cd projeto_onibus

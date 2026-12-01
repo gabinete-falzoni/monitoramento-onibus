@@ -6,7 +6,7 @@ em paralelo, cada um em seu próprio processo:
 
 | script | endpoint | intervalo | saída padrão |
 |---|---|---|---|
-| `R/coletor_de_posicoes_v3.R` | `/Posicao` — veículos em circulação | 30 s | `x_dados/gps_collect/` |
+| `R/coletor_de_posicoes_v3.R` | `/Posicao` — veículos em circulação | 30 s | `/home/livre/zz_olho_vivo_parquet_gabinete/AAAAMM/` |
 | `R/coletor_de_posicoes_garagem_v1.R` | `/Posicao/Garagem` — veículos nas garagens | 5 min | `/home/livre/zz_olho_vivo_parquet_gabinete/collect_garagem/` |
 
 `R/old/` guarda versões antigas, que não são usadas.
@@ -40,14 +40,15 @@ Os coletores rodam indefinidamente:
 | `OLHOVIVO_DADOS_DIR` | `<repositório>/x_dados` | pasta de dados (onde fica o token) |
 | `OLHOVIVO_TOKEN` | — | token da API |
 | `OLHOVIVO_TOKEN_FILE` | `<dados>/token_olho_vivo.txt` | arquivo com o token, se `OLHOVIVO_TOKEN` estiver vazio |
-| `OLHOVIVO_SAIDA_GPS` | `<dados>/gps_collect` | saída do coletor de circulação |
+| `OLHOVIVO_SAIDA_GPS` | `/home/livre/zz_olho_vivo_parquet_gabinete` | saída do coletor de circulação (uma subpasta `AAAAMM/` por mês) |
 | `OLHOVIVO_SAIDA_GARAGEM` | `/home/livre/zz_olho_vivo_parquet_gabinete/collect_garagem` | saída do coletor de garagens |
 | `OLHOVIVO_INTERVALO_GARAGEM` | `300` | segundos entre coletas das garagens |
 
 ## O que é gravado
 
 Cada consulta vira um arquivo `AAAAMMDD_HHMMSS.parquet` (hora local da
-máquina), com uma linha por veículo:
+máquina), com uma linha por veículo. O coletor de circulação grava numa subpasta
+por mês (`AAAAMM/`); o de garagens, direto na pasta de saída.
 
 | coluna | conteúdo |
 |---|---|

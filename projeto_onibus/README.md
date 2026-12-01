@@ -44,9 +44,12 @@ A programação vem das coletas diárias de
 `../coleta_horarios_programados/coletar_linhas_sptrans.R` (ver o README de lá). O
 pipeline lê todas as partições `partidas/data_coleta=AAAA-MM-DD/` da pasta
 `cfg$entrada$coletas_api_dir`; para usar só algumas datas, preencha
-`cfg$entrada$coletas_api_datas`. O coletor grava, por padrão, em
-`/home/livre/zz_olho_vivo_parquet_gabinete/collect_programa`. Aponte
-`coletas_api_dir` para essa pasta (ou para uma cópia dela).
+`cfg$entrada$coletas_api_datas`. Essa pasta é escolhida assim:
+
+1. a variável de ambiente `OLHOVIVO_PROGRAMA_DIR`, se definida;
+2. senão, a saída padrão do coletor,
+   `/home/livre/zz_olho_vivo_parquet_gabinete/collect_programa`;
+3. se ela não existir na máquina, `x_dados/linhas_collect/api`.
 
 Para cada data de serviço × linha × sentido, o pipeline usa a coleta mais recente
 feita até aquela data cuja tabela daquele tipo de dia seja válida. Se não houver,

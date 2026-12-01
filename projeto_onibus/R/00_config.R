@@ -34,10 +34,15 @@ cfg <- list(
     # usa-se a coleta válida mais próxima entre todas as configuradas.
     # (a) Coletas da API (coleta_horarios_programados/coletar_linhas_sptrans.R): todas as
     #     partições data_coleta= encontradas, ou só as datas em coletas_api_datas.
-    coletas_api_dir = file.path(DADOS_DIR, "linhas_collect", "api"),
+    #     Pasta: OLHOVIVO_PROGRAMA_DIR, ou a saída padrão do coletor; se ela não
+    #     existir nesta máquina, <dados>/linhas_collect/api.
+    coletas_api_dir = local({
+      d <- Sys.getenv("OLHOVIVO_PROGRAMA_DIR", "/home/livre/zz_olho_vivo_parquet_gabinete/collect_programa")
+      if (dir.exists(d)) d else file.path(DADOS_DIR, "linhas_collect", "api")
+    }),
     coletas_api_datas = NULL,
-    # (b) Raspagens antigas via navegador (uma subpasta por data_base); a tabela
-    #     D delas é cópia da U e é descartada automaticamente.
+    # (b) Programações em CSV (uma subpasta por data_base); tabelas D idênticas
+    #     à U são descartadas automaticamente.
     raspagens_dir = file.path(DADOS_DIR, "linhas_collect"),
     raspagens_pastas = c("2026-10-25")
   ),
