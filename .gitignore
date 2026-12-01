@@ -1,14 +1,12 @@
 # ---- Dados brutos e materiais internos (não publicar) ----
 x_dados/
+coleta_businfo/
 
 # Credenciais
 token_olho_vivo.txt
 *token*.txt
 .Renviron
 .env
-
-# Script com dados estáticos de veículos (não publicar)
-businfo_dados_estaticos_veiculos.R
 
 # ---- R / RStudio ----
 .Rhistory
